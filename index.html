@@ -182,11 +182,12 @@ footer .script{font:400 2.4rem var(--script);color:var(--brown);display:block}
   <p>Cuéntanos si nos acompañas.</p>
   <p class="note" id="plusnote"></p>
   <form id="rsvp" novalidate>
-    <div><label for="name">Tu nombre</label><input type="text" id="name" autocomplete="name" required></div>
+    <div id="namebox"><label for="name">Tu nombre</label><input type="text" id="name" autocomplete="name" required></div>
     <fieldset><legend>¿Vienes?</legend><div class="opts">
-      <label><input type="radio" name="att" value="si" checked> Sí, voy</label>
-      <label><input type="radio" name="att" value="no"> No puedo ir</label></div></fieldset>
+      <label><input type="radio" name="att" value="si" checked> <span id="yes">Sí, voy</span></label>
+      <label><input type="radio" name="att" value="no"> <span id="no">No puedo ir</span></label></div></fieldset>
     <div id="more">
+      <fieldset id="who" style="display:none;margin-bottom:1rem"><legend>¿Quiénes vienen?</legend><div class="opts" id="whobox"></div></fieldset>
       <div id="plusbox" style="display:none">
         <fieldset><legend>Tu invitación incluye un acompañante. ¿Viene contigo?</legend><div class="opts">
           <label><input type="radio" name="plus" value="si"> Sí, viene</label>
@@ -219,8 +220,8 @@ footer .script{font:400 2.4rem var(--script);color:var(--brown);display:block}
 var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyErXqseFKyxEFRs0Klh8C9qd1hA0otAV2UPdPzNEq9Hxun99v8P3hneJlFLr_CHwOzcQ/exec";
 // Respaldo por correo si SCRIPT_URL está vacío.
 var EMAIL = "";
-// Lista de invitados con acompañante: "codigo": {n: "Nombre", p: 1}  (p = acompañantes permitidos; 0 o ausente = ninguno)
-var GUESTS = {};
+// Invitaciones por código. t = texto de la invitación, g = personas invitadas, p = acompañantes extra permitidos (0 o 1), b = bebé que aparece pero no cuenta.
+var GUESTS = {"dvsc": {"t": "Mariela Roa", "g": ["Mariela Roa"], "p": 0}, "rujj": {"t": "Jorge Guzmán", "g": ["Jorge Guzmán"], "p": 0}, "nywq": {"t": "Maca y Liz", "g": ["Maca", "Liz"], "p": 0}, "rsf4": {"t": "Arturo Araneda", "g": ["Arturo Araneda"], "p": 0}, "6u56": {"t": "Marcela Medina", "g": ["Marcela Medina"], "p": 0}, "t2pr": {"t": "Anita Araneda", "g": ["Anita Araneda"], "p": 0}, "naa6": {"t": "Francisca Araneda", "g": ["Francisca Araneda"], "p": 0}, "ye8u": {"t": "Muri y Analí", "g": ["Muri", "Analí"], "p": 0}, "mxqa": {"t": "Benjamin Alfaro", "g": ["Benjamin Alfaro"], "p": 0}, "ku2u": {"t": "Nicole y Giovanni", "g": ["Nicole", "Giovanni"], "p": 0}, "6hed": {"t": "Sara y Rodrigo", "g": ["Sara", "Rodrigo"], "p": 0}, "2eyq": {"t": "Tiare Caro", "g": ["Tiare Caro"], "p": 0}, "qwdc": {"t": "Coni y Martin", "g": ["Coni", "Martin"], "p": 0}, "nhrn": {"t": "Charlie", "g": ["Charlie"], "p": 0}, "44ud": {"t": "Coni y Marcelo", "g": ["Coni", "Marcelo"], "p": 0}, "7r6w": {"t": "Ivonne y Pato", "g": ["Ivonne", "Pato"], "p": 0}, "np8m": {"t": "Jessica y Juan", "g": ["Jessica", "Juan"], "p": 0}, "6b88": {"t": "Giovanina y Juan", "g": ["Giovanina", "Juan"], "p": 0}, "qe9h": {"t": "Benjamín Gallegos", "g": ["Benjamín Gallegos"], "p": 0}, "8rey": {"t": "Joaco y Fran", "g": ["Joaco", "Fran"], "p": 0}, "du3q": {"t": "Lucas Gallegos", "g": ["Lucas Gallegos"], "p": 0}, "sf7h": {"t": "Patricia Roa", "g": ["Patricia Roa"], "p": 0}, "ddr9": {"t": "Marión Huenchullan", "g": ["Marión Huenchullan"], "p": 0}, "p3zf": {"t": "Erwin Huenchullan", "g": ["Erwin Huenchullan"], "p": 0}, "drux": {"t": "Ulises Roa", "g": ["Ulises Roa"], "p": 0}, "5cu2": {"t": "Paula y Diego", "g": ["Paula", "Diego"], "p": 0}, "8hzq": {"t": "Cata y Nacho", "g": ["Cata", "Nacho"], "p": 0}, "qmtu": {"t": "Coni, Juli y Nelson", "g": ["Coni", "Nelson"], "p": 0, "b": "Juli"}, "tqta": {"t": "Vale y Renato", "g": ["Vale", "Renato"], "p": 0}, "aq59": {"t": "Carlitos", "g": ["Carlitos"], "p": 0}, "bvmp": {"t": "Valentina Castro", "g": ["Valentina Castro"], "p": 0}, "xp7t": {"t": "Sofía Contreras", "g": ["Sofía Contreras"], "p": 0}, "grc6": {"t": "Checho y Nora", "g": ["Checho", "Nora"], "p": 0}, "k4eu": {"t": "Pao y Juan", "g": ["Pao", "Juan"], "p": 0}};
 var WEDDING = new Date("2027-01-30T18:30:00-03:00");
 
 /* ---- flores dibujadas ---- */
@@ -254,13 +255,33 @@ tick(); setInterval(tick, 1000);
 var form = document.getElementById("rsvp");
 var code = (new URLSearchParams(location.search).get("i") || "").toLowerCase();
 var guest = GUESTS[code] || null;
-var plus = guest && guest.p > 0;
-if(guest && guest.n){document.getElementById("name").value = guest.n}
+var people = guest ? guest.g : [];
+var plus = !!(guest && guest.p > 0);
+var many = people.length > 1;
+if(guest){
+  document.getElementById("namebox").style.display = "none";
+  document.getElementById("name").value = guest.t;
+  var note = "Invitación para " + guest.t + ".";
+  if(guest.b){note = "Invitación para " + guest.t + ". " + guest.b + ", el bebé, va en la invitación y no cuenta como asistente."}
+  document.getElementById("plusnote").textContent = note;
+  if(many){
+    document.getElementById("yes").textContent = "Sí, vamos";
+    document.getElementById("no").textContent = "No podremos ir";
+    var wb = document.getElementById("whobox");
+    people.forEach(function(p){
+      var l = document.createElement("label"), c = document.createElement("input");
+      c.type = "checkbox"; c.checked = true; c.value = p;
+      l.appendChild(c); l.appendChild(document.createTextNode(" " + p)); wb.appendChild(l);
+    });
+  }
+} else {
+  document.getElementById("plusnote").textContent = "Si recibiste un enlace personal, úsalo para ver tu invitación completa.";
+}
 document.getElementById("plusbox").style.display = plus ? "" : "none";
-document.getElementById("plusnote").textContent = guest ? (plus ? "Tu invitación incluye un acompañante." : "Tu invitación es para una persona.") : "Si tu invitación incluye acompañante, entra desde tu enlace personal.";
 function sync(){
   var yes = form.att.value === "si";
   document.getElementById("more").style.display = yes ? "" : "none";
+  document.getElementById("who").style.display = (yes && many) ? "" : "none";
   document.getElementById("plusname").style.display = (plus && yes && form.plus.value === "si") ? "" : "none";
 }
 form.addEventListener("change", sync); sync();
@@ -273,13 +294,23 @@ form.addEventListener("submit", function(e){
   e.preventDefault();
   var err = document.getElementById("err"), name = document.getElementById("name").value.trim();
   if(!name){err.textContent = "Escribe tu nombre para poder enviar la respuesta."; return}
-  var yes = form.att.value === "si", withPlus = plus && yes && form.plus.value === "si";
+  var yes = form.att.value === "si";
+  var attending = [];
+  if(yes){
+    if(many){
+      document.querySelectorAll("#whobox input:checked").forEach(function(c){attending.push(c.value)});
+      if(!attending.length){err.textContent = "Marca quién viene, o elige que no podrán ir."; return}
+    } else if(guest){attending = people.slice()}
+  }
+  var withPlus = plus && yes && form.plus.value === "si";
   var pname = document.getElementById("pname").value.trim();
   if(withPlus && !pname){err.textContent = "Escribe el nombre de tu acompañante."; return}
   err.textContent = "";
-  var d = {codigo: code, nombre: name, asiste: yes ? "Sí" : "No", acompanante: withPlus ? pname : "", personas: yes ? (withPlus ? 2 : 1) : 0,
+  var extra = withPlus ? pname : (many ? attending.join(", ") : "");
+  var n = yes ? (guest ? attending.length : 1) + (withPlus ? 1 : 0) : 0;
+  var d = {codigo: code, nombre: name, asiste: yes ? "Sí" : "No", acompanante: extra, personas: n,
            alergias: yes ? document.getElementById("food").value.trim() : "", mensaje: document.getElementById("msg").value.trim()};
-  var t = "Hola, Carla y Antonia. Soy " + name + ". " + (yes ? "Confirmo que voy a su boda el 30 de enero" + (withPlus ? " con " + pname : "") + "." : "Lamentablemente no puedo ir a su boda, pero les mando un abrazo.");
+  var t = "Hola, Carla y Antonia. Somos " + name + ". " + (yes ? "Confirmamos asistencia a su boda el 30 de enero (" + n + (n === 1 ? " persona" : " personas") + (extra ? ": " + extra : "") + ")." : "Lamentablemente no podremos ir a su boda, pero les mandamos un abrazo.");
   if(d.alergias){t += " Alergias o restricciones: " + d.alergias + "."}
   if(d.mensaje){t += " " + d.mensaje}
   if(!SCRIPT_URL){fallback(t); return}
